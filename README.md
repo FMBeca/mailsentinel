@@ -185,11 +185,14 @@ v0.1.0:
 - [x] Attachments with SHA-256 and dangerous or double extensions
 - [x] Lookalike sender and link domains
 
+v0.2.0:
+
+- [x] Requests for credentials or other information in the text (T1598), new bank details (T1657)
+- [x] Check that the DMARC result refers to the domain in the From line (detects edited `.eml` files)
+- [x] Option to hide the recipient's identity in the output (`--redact`, `--redact-also`)
+
 Next:
 
-- [x] Requests for credentials or other information in the body (T1598), new bank details (T1657)
-- [x] Check that the DMARC result refers to the domain in the From line (detects edited `.eml` files)
-- [x] Option to mask the recipient's address in the output (`--redact`)
 - [ ] Outlook `.msg` files, HTML report, optional reputation lookups
 
 ## Samples and testing
