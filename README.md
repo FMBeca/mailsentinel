@@ -210,9 +210,12 @@ v0.2.0:
 - [x] Check that the DMARC result refers to the domain in the From line (detects edited `.eml` files)
 - [x] Option to hide the recipient's identity in the output (`--redact`, `--redact-also`)
 
-Next:
+v0.3.0:
 
 - [x] Self-contained HTML report (`--html`)
+
+Next:
+
 - [ ] Outlook `.msg` files, optional reputation lookups
 
 ## Samples and testing
