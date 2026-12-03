@@ -21,7 +21,9 @@ MailSentinel reads them and points out what does not add up, for example:
 - the sender's domain is one character away from a known brand or from the recipient's own company;
 - replies would go to a different organisation than the one in the From line;
 - a link shows one address but leads to another, or points to a bare IP address;
-- the email contains a form that asks for a password;
+- the email contains a form that asks for a password, or the text asks you to send one before a
+  deadline ("within 24 hours, or your account will be suspended");
+- a "supplier" announces new bank details for the next payment;
 - an attachment would run code when opened, or hides what it is (`invoice.pdf.exe`).
 
 Each finding adds points to a risk score. The output is a verdict (clean, suspicious, likely
@@ -61,11 +63,20 @@ content.
 | Disguised file name: double extension, right-to-left override, padding | MAIL-ATT-005 | High | [T1566.001](https://attack.mitre.org/techniques/T1566/001/) | Done |
 | Executable content behind another extension (`invoice.pdf` that starts with `MZ`) | MAIL-ATT-006 | High | [T1566.001](https://attack.mitre.org/techniques/T1566/001/) | Done |
 | Archive with a dangerous file inside / password-protected archive | MAIL-ATT-007 | High / Medium | [T1566.001](https://attack.mitre.org/techniques/T1566/001/) | Done |
-| Requests for credentials or other information | | | [T1598](https://attack.mitre.org/techniques/T1598/) | Planned |
+| Text asks for a password, code, card or personal data (High with a deadline or threat) | MAIL-BODY-001 | Medium / High | [T1598](https://attack.mitre.org/techniques/T1598/) | Done |
+| Text asks to pay into new or changed bank details (BEC) | MAIL-BODY-002 | High | [T1657](https://attack.mitre.org/techniques/T1657/) | Done |
 
 T1566 is Phishing (T1566.002: with a link, T1566.001: with an attachment); T1598 is Phishing for
 Information (collecting credentials or data rather than delivering malware); T1656 is
-Impersonation (pretending to be a trusted person or organisation).
+Impersonation (pretending to be a trusted person or organisation); T1657 is Financial Theft.
+
+The text rules read the subject and both bodies in English and Portuguese, accents optional.
+A sentence counts only when it asks for the data ("reply with your password", "confirme o seu
+código"): mentioning a password is not enough, sentences that say the opposite ("we will never
+ask for your password") are skipped, and for one-time codes only handing the code to someone
+counts, since legitimate mail tells you to enter a code it has just sent. On its own a request
+scores below the "suspicious" threshold; with a deadline or a threat it becomes a strong signal.
+The phrases are data in `phrases.py`, like the brands in `brands.py`.
 
 URLs are collected from the plain-text body, from HTML link targets (keeping the text each link is
 shown with), from URLs written as visible HTML text, and from form actions. Each rule produces at
@@ -176,7 +187,7 @@ v0.1.0:
 
 Next:
 
-- [ ] Requests for credentials or other information in the body (T1598)
+- [x] Requests for credentials or other information in the body (T1598), new bank details (T1657)
 - [x] Check that the DMARC result refers to the domain in the From line (detects edited `.eml` files)
 - [x] Option to mask the recipient's address in the output (`--redact`)
 - [ ] Outlook `.msg` files, HTML report, optional reputation lookups
