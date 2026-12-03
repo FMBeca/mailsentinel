@@ -15,7 +15,8 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
-from mailsentinel.models import AuthResults
+from mailsentinel.domains import same_org
+from mailsentinel.models import AuthResults, ParsedEmail
 
 _COMMENT = re.compile(r"\([^()]*\)")
 _METHOD = re.compile(r"^\s*([A-Za-z][\w.-]*)\s*=\s*([A-Za-z]+)")
@@ -97,3 +98,20 @@ def from_headers(auth_results: list[str], received_spf: list[str]) -> AuthResult
         spf = parse_received_spf(received_spf[0])
         return AuthResults(spf=spf, source="Received-SPF")
     return AuthResults()
+
+
+def dmarc_domain_mismatch(email: ParsedEmail) -> bool:
+    """True when the DMARC result was computed for another organisation than the From line's.
+
+    The receiving server writes header.from with the domain it found in the From line, so in an
+    untouched message the two always match. A mismatch means the message was edited after it
+    arrived (the From line changed), or the Authentication-Results header was written by someone
+    else. Subdomains of the same organisation are accepted.
+    """
+    a = email.auth
+    return bool(email.from_ and a.dmarc_domain and not same_org(a.dmarc_domain, email.from_.domain))
+
+
+def dmarc_pass(email: ParsedEmail) -> bool:
+    """DMARC passed for the domain in the From line (a pass for another domain does not count)."""
+    return email.auth.dmarc == "pass" and not dmarc_domain_mismatch(email)

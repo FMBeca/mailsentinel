@@ -3,6 +3,8 @@
     MAIL-AUTH-001  SPF fail / softfail     the sending server is not allowed to send for that domain
     MAIL-AUTH-002  DKIM fail                the signature is broken or the content was changed
     MAIL-AUTH-003  DMARC fail               the From domain could not be authenticated (spoofing)
+    MAIL-AUTH-004  DMARC for another domain the results do not belong to this From line (edited
+                                            message or forged Authentication-Results header)
 
 All map to T1566 (Phishing): forging the sender is how a phishing email gets delivered
 under someone else's name. A message without any results gets no finding: plenty of
@@ -10,6 +12,7 @@ mail is saved without those headers, and missing evidence is not evidence of phi
 """
 from __future__ import annotations
 
+from mailsentinel.auth import dmarc_domain_mismatch
 from mailsentinel.models import Finding, ParsedEmail, Severity
 
 PHISHING = "T1566"
@@ -50,6 +53,16 @@ def detect(email: ParsedEmail) -> list[Finding]:
             score=30,
             mitre_technique=PHISHING,
             details={"dmarc": a.dmarc, "from_domain": a.dmarc_domain or (email.from_.domain if email.from_ else "")},
+        ))
+
+    if dmarc_domain_mismatch(email):
+        findings.append(Finding(
+            rule_id="MAIL-AUTH-004",
+            title="Authentication results are for another domain than the From line (edited message or forged header)",
+            severity=Severity.HIGH,
+            score=30,
+            mitre_technique=PHISHING,
+            details={"dmarc": a.dmarc, "dmarc_checked": a.dmarc_domain, "from_domain": email.from_.domain},
         ))
 
     return findings

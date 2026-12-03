@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
+from mailsentinel.auth import dmarc_pass
 from mailsentinel.domains import org_domain, same_org
 from mailsentinel.models import Finding, Form, Link, ParsedEmail, Severity
 from mailsentinel.urls import hosts_in_text, ip_host
@@ -33,7 +34,7 @@ def _examples(items: list[str]) -> str:
     return shown + (f" (+{len(items) - MAX_EXAMPLES} more)" if len(items) > MAX_EXAMPLES else "")
 
 
-def _mismatched(links: list[Link], dmarc: str) -> list[Finding]:
+def _mismatched(links: list[Link], authenticated: bool) -> list[Finding]:
     bad = []
     for link in links:
         if link.source != "html-link" or not link.host or not link.text:
@@ -44,7 +45,7 @@ def _mismatched(links: list[Link], dmarc: str) -> list[Finding]:
     if not bad:
         return []
     details = {"links": _examples(bad)}
-    if dmarc == "pass":
+    if authenticated:
         # Authenticated senders (newsletters) often route links through a click-tracking domain.
         details["note"] = "sender passed DMARC; may be click tracking"
         return [Finding("MAIL-URL-001", "Link text shows a different address than the real destination",
@@ -98,7 +99,7 @@ def _forms(forms: list[Form]) -> list[Finding]:
 def detect(email: ParsedEmail) -> list[Finding]:
     links, forms = email.links, email.forms
     return (
-        _mismatched(links, email.auth.dmarc)
+        _mismatched(links, dmarc_pass(email))
         + _ip_links(links)
         + _userinfo(links)
         + _shorteners(links)
