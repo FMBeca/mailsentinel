@@ -101,6 +101,8 @@ pip install -e .
 mailsentinel samples/phish-brand-spoof.eml           # table in the terminal
 mailsentinel samples/phish-brand-spoof.eml --json    # JSON for scripts
 mailsentinel message.eml --no-defang                 # show indicators as they are
+mailsentinel message.eml --redact                    # hide who received it, to share the output
+mailsentinel message.eml --redact-also Maria         # ...also a name found only in the subject
 cat message.eml | mailsentinel -                     # read from stdin
 ```
 
@@ -112,6 +114,17 @@ IP behind a legitimate-looking address:
   <img src="docs/demo.png" width="720"
        alt="mailsentinel output: verdict LIKELY PHISHING with score 100/100; HIGH findings for DMARC failure, link text that differs from the destination and a link to a bare IP; MEDIUM findings for Reply-To to another organisation and a brand in the display name; LOW findings for SPF soft fail and Return-Path mismatch; defanged IOCs">
 </p>
+
+### Sharing the output
+
+Reported phishing usually ends up in a ticket or a chat. The verdict does not need to say who
+received the message, but the output can: unsubscribe links often carry the recipient's address
+(`?email=maria%40example.org`), subjects often start with their name, and Gmail names a downloaded
+message after its subject. `--redact` replaces with `[redacted]` every address the message was
+delivered to (To, Cc, Delivered-To, X-Original-To) in its plain, defanged and URL-encoded forms,
+the distinctive part before the `@`, and the words of the recipients' display names, everywhere
+in the output, file name included. A name that only appears in the subject cannot be known from
+the headers: add it with `--redact-also NAME`. The sender's address is never redacted.
 
 To get an `.eml` file: in Outlook on the web or Thunderbird, use "Save as" / "Download"; in Gmail,
 "Show original" then "Download original". Outlook desktop `.msg` files are not supported yet.
@@ -165,7 +178,7 @@ Next:
 
 - [ ] Requests for credentials or other information in the body (T1598)
 - [x] Check that the DMARC result refers to the domain in the From line (detects edited `.eml` files)
-- [ ] Option to mask the recipient's address in URL indicators (unsubscribe links often contain it)
+- [x] Option to mask the recipient's address in the output (`--redact`)
 - [ ] Outlook `.msg` files, HTML report, optional reputation lookups
 
 ## Samples and testing
