@@ -5,10 +5,11 @@
     mailsentinel message.eml --no-defang     # show IOCs as they are (careful: clickable)
     mailsentinel message.eml --redact        # hide the recipient's addresses and name, to share the output
     mailsentinel message.eml --redact-also Maria   # ...and words the headers do not reveal
+    mailsentinel message.eml --html report.html    # plus a self-contained HTML report
     cat message.eml | mailsentinel -         # read from stdin
 
-Exit codes: 0 clean, 1 suspicious or phishing (see --fail-on), 2 the input is not an email
-or cannot be read.
+Exit codes: 0 clean, 1 suspicious or phishing (see --fail-on), 2 the input is not an email,
+cannot be read, or the report cannot be written.
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ import argparse
 import json
 import sys
 
-from mailsentinel import __version__
+from mailsentinel import __version__, report
 from mailsentinel.analysis import Analysis, analyze
 from mailsentinel.models import Verdict
 from mailsentinel.parser import NotAnEmailError, parse_bytes
@@ -99,6 +100,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Replace the recipient's addresses and name with [redacted] (to share the output)")
     p.add_argument("--redact-also", action="append", default=[], metavar="WORD",
                    help="Also redact this word, e.g. a first name only found in the subject; repeatable (implies --redact)")
+    p.add_argument("--html", metavar="FILE",
+                   help="Also write a self-contained HTML report to FILE (same defang and redact options)")
     p.add_argument("--fail-on", choices=["suspicious", "phishing"], default="suspicious",
                    help="Lowest verdict that makes the exit code 1 (default: suspicious)")
     return p
@@ -129,6 +132,15 @@ def main(argv: list[str] | None = None) -> int:
     redact = args.redact or bool(extra)
     # Gmail names a downloaded message after its subject, which may hold the recipient's name.
     source = Redactor.for_email(email, extra).text(args.eml) if redact else args.eml
+    if args.html:
+        page = report.render_html(result.to_dict(safe=safe, redact=redact, redact_also=extra), source=source)
+        try:
+            with open(args.html, "w", encoding="utf-8") as out_file:
+                out_file.write(page)
+        except OSError as exc:
+            print(f"mailsentinel: cannot write {args.html}: {exc.strerror or exc}", file=sys.stderr)
+            return 2
+        print(f"mailsentinel: HTML report written to {args.html}", file=sys.stderr)
     if args.json:
         out = {"file": source, **result.to_dict(safe=safe, redact=redact, redact_also=extra)}
         print(json.dumps(out, indent=2))  # ASCII-only: safe in any console or pipe

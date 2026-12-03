@@ -114,6 +114,7 @@ mailsentinel samples/phish-brand-spoof.eml --json    # JSON for scripts
 mailsentinel message.eml --no-defang                 # show indicators as they are
 mailsentinel message.eml --redact                    # hide who received it, to share the output
 mailsentinel message.eml --redact-also Maria         # ...also a name found only in the subject
+mailsentinel message.eml --html report.html          # plus a self-contained HTML report
 cat message.eml | mailsentinel -                     # read from stdin
 ```
 
@@ -137,6 +138,24 @@ the distinctive part before the `@`, and the words of the recipients' display na
 in the output, file name included. A name that only appears in the subject cannot be known from
 the headers: add it with `--redact-also NAME`. The sender's address is never redacted.
 
+### HTML report
+
+`--html report.html` also writes the analysis as one offline page to attach to a ticket: verdict
+and score, the message headers, SPF / DKIM / DMARC results, the ATT&CK techniques found, every
+finding with its evidence, and the indicators, attachments with their SHA-256 included. It follows
+the same `--no-defang` and `--redact` options as the other outputs.
+
+The page is built from text the attacker wrote, so it is treated as hostile: every value is
+escaped, invisible and right-to-left control characters are shown as tags (`<U+202E>`),
+indicators are plain text and never links, and a strict Content-Security-Policy blocks scripts,
+remote resources and forms. The only links are to the MITRE ATT&CK pages of each technique.
+Light and dark themes follow the system setting, and the page prints cleanly.
+
+<p align="center">
+  <img src="docs/report-html.png" width="720"
+       alt="MailSentinel HTML report in dark theme: Likely phishing banner with score 100/100, message headers, SPF softfail, DKIM none and DMARC fail, ATT&CK technique chips, and the first findings with their evidence">
+</p>
+
 To get an `.eml` file: in Outlook on the web or Thunderbird, use "Save as" / "Download"; in Gmail,
 "Show original" then "Download original". Outlook desktop `.msg` files are not supported yet.
 
@@ -146,7 +165,7 @@ To get an `.eml` file: in Outlook on the web or Thunderbird, use "Save as" / "Do
 |---|---|
 | 0 | Clean |
 | 1 | Suspicious or likely phishing (`--fail-on phishing` to exit 1 only for the latter) |
-| 2 | The file cannot be read or is not an email |
+| 2 | The file cannot be read or is not an email, or the HTML report cannot be written |
 
 ### Scoring
 
@@ -193,7 +212,8 @@ v0.2.0:
 
 Next:
 
-- [ ] Outlook `.msg` files, HTML report, optional reputation lookups
+- [x] Self-contained HTML report (`--html`)
+- [ ] Outlook `.msg` files, optional reputation lookups
 
 ## Samples and testing
 

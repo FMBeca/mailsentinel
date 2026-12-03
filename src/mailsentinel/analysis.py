@@ -107,7 +107,7 @@ class Analysis:
                 "reply_to": [fang(str(a)) for a in e.reply_to],
                 "return_path": fang(e.return_path),
                 "date": e.date,
-                "message_id": e.message_id,
+                "message_id": fang(e.message_id),     # holds the sending domain
             },
             "authentication": {
                 "spf": e.auth.spf,
