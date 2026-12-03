@@ -170,6 +170,7 @@ def parse_bytes(data: bytes) -> ParsedEmail:
         from_=senders[0] if senders else None,
         reply_to=_addresses(msg, "Reply-To"),
         recipients=_addresses(msg, "To") + _addresses(msg, "Cc"),
+        delivered_to=_addresses(msg, "Delivered-To") + _addresses(msg, "X-Original-To"),
         return_path=return_path,
         auth=auth.from_headers(
             [str(v) for v in msg.get_all("Authentication-Results", [])],
