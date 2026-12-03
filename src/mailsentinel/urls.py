@@ -64,6 +64,10 @@ def urls_in_text(text: str, source: str = "text") -> list[Link]:
     return links
 
 
+_BLOCK = frozenset({"p", "div", "br", "li", "tr", "td", "th", "table", "h1", "h2", "h3", "h4", "h5", "h6",
+                    "blockquote", "section", "article", "header", "footer", "ul", "ol", "hr"})
+
+
 class _HTMLLinks(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -76,6 +80,8 @@ class _HTMLLinks(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
+        if tag in _BLOCK:
+            self.text.append("\n")     # keep paragraphs apart in the visible text
         if tag in ("script", "style"):
             self._skip += 1
         elif tag in ("a", "area") and a.get("href"):
@@ -93,6 +99,8 @@ class _HTMLLinks(HTMLParser):
             self._form[1] = True
 
     def handle_endtag(self, tag):
+        if tag in _BLOCK:
+            self.text.append("\n")
         if tag in ("script", "style") and self._skip:
             self._skip -= 1
         elif tag == "a":
@@ -124,6 +132,14 @@ class _HTMLLinks(HTMLParser):
         super().close()
         self._close_anchor()        # unclosed tags are common in hand-made phishing HTML
         self._close_form()
+
+
+def visible_text(html: str) -> str:
+    """The text a reader sees in an HTML body: no tags, scripts or styles; one line per block."""
+    p = _HTMLLinks()
+    p.feed(html)
+    p.close()
+    return "".join(p.text)
 
 
 def parse_html(html: str) -> tuple[list[Link], list[Form]]:

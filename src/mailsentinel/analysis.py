@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from mailsentinel import files
 from mailsentinel.defang import defang, defang_ip
 from mailsentinel.detectors import attachments as attachment_rules
-from mailsentinel.detectors import authentication, links, lookalike, sender
+from mailsentinel.detectors import authentication, content, links, lookalike, sender
 from mailsentinel.models import Finding, ParsedEmail, Verdict
 from mailsentinel.redact import Redactor
 
@@ -18,6 +18,8 @@ PHISHING_AT = 50
 MAX_SCORE = 100
 
 # Finding details that are file names or hashes: defanging would turn "invoice.pdf" into "invoice[.]pdf".
+# "request" and "pressure" are sentences from the message: shown as written (URLs in them are
+# still defanged by the link findings and IOCs).
 PLAIN_DETAILS = frozenset({"files", "archive_contents", "reason", "real_type"})
 
 
@@ -135,6 +137,7 @@ def analyze(email: ParsedEmail) -> Analysis:
         + sender.detect(email)
         + lookalike.detect(email)
         + links.detect(email)
+        + content.detect(email)
         + attachment_rules.detect(email)
     )
     return Analysis(email=email, findings=findings)
