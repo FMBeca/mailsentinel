@@ -72,3 +72,46 @@ def test_forged_pass_below_a_real_fail_is_ignored():
         ("From", "a@example.net"),
     ])
     assert "MAIL-AUTH-003" in _ids(e)
+
+
+# --- MAIL-AUTH-004 DMARC result for another domain ---
+
+def test_dmarc_pass_for_another_domain_is_flagged():
+    # The From line was changed after the message arrived (or the header was forged).
+    f = _ids(_msg("mx.example.com; dmarc=pass header.from=example.com", frm="alerts@paypa1.example"))["MAIL-AUTH-004"]
+    assert f.severity is Severity.HIGH
+    assert f.details["dmarc_checked"] == "example.com"
+    assert f.details["from_domain"] == "paypa1.example"
+
+
+def test_dmarc_fail_for_another_domain_is_flagged_too():
+    ids = _ids(_msg("mx.example.com; dmarc=fail header.from=example.org", frm="a@example.net"))
+    assert {"MAIL-AUTH-003", "MAIL-AUTH-004"} <= set(ids)
+
+
+def test_dmarc_domain_matching_from_is_fine():
+    assert "MAIL-AUTH-004" not in _ids(_msg("mx.example.com; dmarc=pass header.from=Example.NET.", frm="a@example.net"))
+
+
+def test_dmarc_for_subdomain_of_same_organisation_is_fine():
+    assert "MAIL-AUTH-004" not in _ids(_msg("mx.example.com; dmarc=pass header.from=example.com",
+                                            frm="news@mail.example.com"))
+
+
+def test_dmarc_without_header_from_is_fine():
+    assert "MAIL-AUTH-004" not in _ids(_msg("mx.example.com; dmarc=pass", frm="a@example.net"))
+
+
+def test_dmarc_pass_for_another_domain_does_not_vouch_for_the_sender():
+    from mailsentinel.auth import dmarc_pass
+    from mailsentinel.detectors import sender
+
+    e = email_from({
+        "Authentication-Results": "mx.example.org; dmarc=pass header.from=example.com",
+        "From": "billing@example.net",
+        "Return-Path": "<bounce@example.org>",
+        "Subject": "x",
+    })
+    assert not dmarc_pass(e)
+    # The Return-Path rule is no longer silenced by a pass that belongs to another domain.
+    assert "MAIL-SND-002" in {f.rule_id for f in sender.detect(e)}

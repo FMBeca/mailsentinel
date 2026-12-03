@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 
+from mailsentinel.auth import dmarc_pass
 from mailsentinel.brands import BRANDS, Brand, mentioned
 from mailsentinel.domains import find_domains, org_domain, same_org
 from mailsentinel.models import Finding, ParsedEmail, Severity
@@ -39,7 +40,7 @@ def _return_path(email: ParsedEmail, from_domain: str) -> list[Finding]:
     rp = email.return_path_domain
     # Newsletters and ticketing tools legitimately bounce to their provider's domain; DMARC
     # alignment is how the receiving server confirms that is fine, so trust a DMARC pass.
-    if not rp or same_org(rp, from_domain) or email.auth.dmarc == "pass":
+    if not rp or same_org(rp, from_domain) or dmarc_pass(email):
         return []
     return [Finding(
         rule_id="MAIL-SND-002",

@@ -40,6 +40,7 @@ content.
 | SPF fail / soft fail | MAIL-AUTH-001 | High / Low | [T1566](https://attack.mitre.org/techniques/T1566/) | Done |
 | DKIM signature failed | MAIL-AUTH-002 | Medium | [T1566](https://attack.mitre.org/techniques/T1566/) | Done |
 | DMARC failed (From domain not authenticated) | MAIL-AUTH-003 | High | [T1566](https://attack.mitre.org/techniques/T1566/) | Done |
+| DMARC result for another domain than the From line (edited message, forged header) | MAIL-AUTH-004 | High | [T1566](https://attack.mitre.org/techniques/T1566/) | Done |
 | Reply-To points to another organisation | MAIL-SND-001 | Medium | [T1566](https://attack.mitre.org/techniques/T1566/) | Done |
 | Return-Path from another organisation, without DMARC pass | MAIL-SND-002 | Low | [T1566](https://attack.mitre.org/techniques/T1566/) | Done |
 | Display name shows a different address or domain | MAIL-SND-003 | High | [T1656](https://attack.mitre.org/techniques/T1656/) | Done |
@@ -137,6 +138,10 @@ pointing the same way). The verdict supports a decision; it does not replace the
 - **Authentication results are read, not recomputed.** MailSentinel trusts only the topmost
   `Authentication-Results` header, the one added by the server that received the message. Headers
   further down were added earlier in the path, and a sender can write a fake `spf=pass` there.
+  The DMARC result must also be for the domain in the From line: the receiving server records
+  that domain as `header.from`, so a result for another domain means the message was edited after
+  it arrived, or the header was not written by the receiving server. Such a "pass" vouches for
+  nothing and is reported (MAIL-AUTH-004).
 - **Domains are compared by organisation** (`news.example.com` and `example.com` match), using a
   short built-in list of multi-label suffixes such as `co.uk` and `com.pt` instead of the full
   Public Suffix List.
@@ -159,7 +164,7 @@ v0.1.0:
 Next:
 
 - [ ] Requests for credentials or other information in the body (T1598)
-- [ ] Check that the DMARC result refers to the domain in the From line (detects edited `.eml` files)
+- [x] Check that the DMARC result refers to the domain in the From line (detects edited `.eml` files)
 - [ ] Option to mask the recipient's address in URL indicators (unsubscribe links often contain it)
 - [ ] Outlook `.msg` files, HTML report, optional reputation lookups
 

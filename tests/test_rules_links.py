@@ -112,3 +112,15 @@ def test_password_mentioned_in_text_without_form_is_not_a_form():
 
 def test_no_body_no_findings():
     assert _ids() == {}
+
+
+def test_click_tracking_allowance_needs_dmarc_for_the_from_domain():
+    from conftest import email_from
+
+    html = '<a href="https://click.esp.example.net/c?u=1">https://www.example.com/offer</a>'
+    body = f"--b\r\nContent-Type: text/html\r\n\r\n{html}\r\n--b--\r\n"
+    e = email_from({"From": "a@example.org", "Subject": "x",
+                    "Authentication-Results": "mx.example.org; dmarc=pass header.from=example.com"},
+                   body, content_type='multipart/alternative; boundary="b"')
+    # The pass belongs to example.com, not to the sender example.org: no "click tracking" allowance.
+    assert links.detect(e)[0].severity is Severity.HIGH
