@@ -28,7 +28,7 @@ def test_brand_spoof_findings(samples, capsys):
     out = json.loads(capsys.readouterr().out)
     ids = {f["rule_id"] for f in out["findings"]}
     assert ids == {"MAIL-AUTH-001", "MAIL-AUTH-003", "MAIL-SND-001", "MAIL-SND-002", "MAIL-SND-004",
-                   "MAIL-URL-001", "MAIL-URL-002"}
+                   "MAIL-URL-001", "MAIL-URL-002", "MAIL-BODY-001"}
     # The fake "pass" further down the headers is ignored.
     assert out["authentication"] == {"spf": "softfail", "dkim": "none", "dmarc": "fail", "source": "Authentication-Results"}
     assert out["iocs"]["received_ips"] == ["192[.]0[.]2[.]77", "203[.]0[.]113[.]45"]
@@ -78,7 +78,8 @@ def test_lookalike_sample(samples, capsys):
     main([str(samples / "phish-lookalike.eml"), "--json"])
     out = json.loads(capsys.readouterr().out)
     assert out["authentication"]["dmarc"] == "pass"
-    assert {f["rule_id"] for f in out["findings"]} == {"MAIL-LOOK-001", "MAIL-LOOK-002", "MAIL-LOOK-003"}
+    assert {f["rule_id"] for f in out["findings"]} == {"MAIL-LOOK-001", "MAIL-LOOK-002", "MAIL-LOOK-003",
+                                                       "MAIL-BODY-002"}
 
 
 def test_findings_sorted_by_score(samples, capsys):
