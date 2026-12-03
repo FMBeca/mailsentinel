@@ -3,6 +3,8 @@
     mailsentinel message.eml                 # table in the terminal
     mailsentinel message.eml --json          # JSON for scripts and SOAR playbooks
     mailsentinel message.eml --no-defang     # show IOCs as they are (careful: clickable)
+    mailsentinel message.eml --redact        # hide the recipient's addresses and name, to share the output
+    mailsentinel message.eml --redact-also Maria   # ...and words the headers do not reveal
     cat message.eml | mailsentinel -         # read from stdin
 
 Exit codes: 0 clean, 1 suspicious or phishing (see --fail-on), 2 the input is not an email
@@ -18,6 +20,7 @@ from mailsentinel import __version__
 from mailsentinel.analysis import Analysis, analyze
 from mailsentinel.models import Verdict
 from mailsentinel.parser import NotAnEmailError, parse_bytes
+from mailsentinel.redact import Redactor
 
 _COLORS = {"low": "\033[36m", "medium": "\033[33m", "high": "\033[31m", "critical": "\033[1;41m",
            "clean": "\033[32m", "suspicious": "\033[33m", "phishing": "\033[1;41m"}
@@ -30,8 +33,9 @@ def _paint(text: str, key: str, color: bool) -> str:
     return f"{_COLORS[key]}{text}{_RESET}" if color else text
 
 
-def _print_table(result: Analysis, source: str, safe: bool, color: bool) -> None:
-    d = result.to_dict(safe=safe)
+def _print_table(result: Analysis, source: str, safe: bool, color: bool, redact: bool = False,
+                 redact_also: tuple[str, ...] = ()) -> None:
+    d = result.to_dict(safe=safe, redact=redact, redact_also=redact_also)
     h, a = d["headers"], d["authentication"]
     print(f"File       : {source}")
     print(f"Subject    : {h['subject']}")
@@ -61,7 +65,8 @@ def _print_table(result: Analysis, source: str, safe: bool, color: bool) -> None
 
     iocs = d["iocs"]
     if any(iocs.values()):
-        print("IOCs" + (" (defanged)" if safe else ""))
+        notes = [n for n, on in (("defanged", safe), ("recipient redacted", redact)) if on]
+        print("IOCs" + (f" ({', '.join(notes)})" if notes else ""))
         if iocs["sender_domains"]:
             print(f"    sender domains: {', '.join(iocs['sender_domains'])}")
         if iocs["received_ips"]:
@@ -90,6 +95,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="Output JSON")
     p.add_argument("--no-defang", action="store_true", help="Show URLs, domains and IPs as they are")
     p.add_argument("--no-color", action="store_true")
+    p.add_argument("--redact", action="store_true",
+                   help="Replace the recipient's addresses and name with [redacted] (to share the output)")
+    p.add_argument("--redact-also", action="append", default=[], metavar="WORD",
+                   help="Also redact this word, e.g. a first name only found in the subject; repeatable (implies --redact)")
     p.add_argument("--fail-on", choices=["suspicious", "phishing"], default="suspicious",
                    help="Lowest verdict that makes the exit code 1 (default: suspicious)")
     return p
@@ -116,10 +125,16 @@ def main(argv: list[str] | None = None) -> int:
 
     result = analyze(email)
     safe = not args.no_defang
+    extra = tuple(args.redact_also)
+    redact = args.redact or bool(extra)
+    # Gmail names a downloaded message after its subject, which may hold the recipient's name.
+    source = Redactor.for_email(email, extra).text(args.eml) if redact else args.eml
     if args.json:
-        print(json.dumps({"file": args.eml, **result.to_dict(safe=safe)}, indent=2))  # ASCII-only: safe in any console or pipe
+        out = {"file": source, **result.to_dict(safe=safe, redact=redact, redact_also=extra)}
+        print(json.dumps(out, indent=2))  # ASCII-only: safe in any console or pipe
     else:
-        _print_table(result, args.eml, safe, color=not args.no_color and sys.stdout.isatty())
+        _print_table(result, source, safe, color=not args.no_color and sys.stdout.isatty(),
+                     redact=redact, redact_also=extra)
 
     threshold = Verdict.SUSPICIOUS if args.fail_on == "suspicious" else Verdict.PHISHING
     order = [Verdict.CLEAN, Verdict.SUSPICIOUS, Verdict.PHISHING]

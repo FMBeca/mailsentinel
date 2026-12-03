@@ -8,6 +8,7 @@ from mailsentinel.defang import defang, defang_ip
 from mailsentinel.detectors import attachments as attachment_rules
 from mailsentinel.detectors import authentication, links, lookalike, sender
 from mailsentinel.models import Finding, ParsedEmail, Verdict
+from mailsentinel.redact import Redactor
 
 # The score is the sum of the findings' points, capped at 100. These thresholds mean:
 # one strong signal (e.g. DMARC fail) makes a message suspicious; two strong signals, or
@@ -87,15 +88,17 @@ class Analysis:
             for a in self.email.attachments
         ]
 
-    def to_dict(self, safe: bool = True) -> dict:
-        """JSON-ready dict. With safe=True every IOC is defanged."""
+    def to_dict(self, safe: bool = True, redact: bool = False, redact_also: tuple[str, ...] = ()) -> dict:
+        """JSON-ready dict. With safe=True every IOC is defanged; with redact=True the recipient's
+        addresses and name are removed (see redact.py)."""
         e = self.email
         fang = defang if safe else (lambda s: s)
         ip = defang_ip if safe else (lambda s: s)
-        return {
+        result = {
             "verdict": self.verdict.value,
             "score": self.score,
             "defanged": safe,
+            "redacted": redact,
             "headers": {
                 "subject": e.subject,
                 "from": fang(str(e.from_)) if e.from_ else "",
@@ -123,6 +126,7 @@ class Analysis:
             },
             "defects": list(e.defects),
         }
+        return Redactor.for_email(e, redact_also).tree(result) if redact else result
 
 
 def analyze(email: ParsedEmail) -> Analysis:
